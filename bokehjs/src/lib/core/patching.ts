@@ -1,10 +1,27 @@
-import type {Arrayable, Data, Dict} from "core/types"
+import type {Arrayable, Data, Dict, TypedArray} from "core/types"
 import {isTypedArray, isArray, isNumber} from "core/util/types"
 import type {NDArray} from "core/util/ndarray"
+import {is_NDArray, Float64NDArray} from "core/util/ndarray"
 import {dict} from "core/util/object"
 import {union} from "core/util/set"
 import type {Slice} from "core/util/slice"
 import * as typed_array from "core/util/typed_array"
+
+function holds_exactly(array: TypedArray, values: Arrayable): boolean {
+  if (array instanceof Float64Array) {
+    return true
+  }
+  const probe = new array.constructor(1)
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i] as number
+    probe[0] = value
+    const held = probe[0]
+    if (held !== value && !(Number.isNaN(held) && Number.isNaN(value))) {
+      return false
+    }
+  }
+  return true
+}
 
 // exported for testing
 export function stream_to_column<T>(col: T[], new_col: T[], rollover?: number): T[]
@@ -18,6 +35,13 @@ export function stream_to_column(col: Arrayable, new_col: Arrayable, rollover?: 
     } else {
       return result
     }
+  }
+
+  // A typed array silently converts a value it can't hold (22.5 becomes 22
+  // in an Int32Array, NaN becomes 0 and 2**31 wraps around), while NumPy
+  // widens the column on the Python side. Widen it to float64 here too.
+  if (isTypedArray(col) && !holds_exactly(col, new_col)) {
+    col = is_NDArray(col) ? new Float64NDArray(col) : new Float64Array(col)
   }
 
   const total_len = col.length + new_col.length

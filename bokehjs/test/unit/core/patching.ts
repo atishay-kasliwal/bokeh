@@ -386,5 +386,32 @@ describe("core/patching module", () => {
       const r = stream_to_column(a, new Float64NDArray([100, 200]))
       expect(r).to.be.equal(new Float64NDArray([1, 2, 3, 4, 5, 100, 200]))
     })
+
+    it("should widen a typed array to float64 for values it can't hold", () => {
+      const r0 = stream_to_column(new Int32NDArray([20, 21, 22]), [22.5])
+      expect(r0).to.be.equal(new Float64NDArray([20, 21, 22, 22.5]))
+
+      const r1 = stream_to_column(new Int32Array([1, 2]), [NaN, 2**31])
+      expect(r1).to.be.equal(new Float64Array([1, 2, NaN, 2**31]))
+
+      const r2 = stream_to_column(new Float32NDArray([1, 2]), new Float64NDArray([0.1]))
+      expect(r2).to.be.equal(new Float64NDArray([1, 2, 0.1]))
+    })
+
+    it("should widen a typed array to float64 for values it can't hold with rollover", () => {
+      const r0 = stream_to_column(new Int32NDArray([1, 2, 3]), [4.5, 5], 3)
+      expect(r0).to.be.equal(new Float64NDArray([3, 4.5, 5]))
+
+      const r1 = stream_to_column(new Int32NDArray([1, 2]), [3.5], 5)
+      expect(r1).to.be.equal(new Float64NDArray([1, 2, 3.5]))
+    })
+
+    it("should keep the typed array when the new values fit", () => {
+      const r0 = stream_to_column(new Int32NDArray([1, 2]), [3, 4])
+      expect(r0).to.be.equal(new Int32NDArray([1, 2, 3, 4]))
+
+      const r1 = stream_to_column(new Float32NDArray([1, 2]), [NaN, 0.5])
+      expect(r1).to.be.equal(new Float32NDArray([1, 2, NaN, 0.5]))
+    })
   })
 })
